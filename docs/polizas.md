@@ -1,0 +1,5 @@
+# Relaciones entre pólizas
+
+Cuando se edita la obra o el tipo de una póliza con reemplazos, todas las relaciones de la cadena deben conservar la misma obra y avanzar hacia una etapa posterior. La validación incluye las pólizas anteriores y las sucesoras; si no se cumple, no se guarda la edición.
+
+El cambio de otros campos no exige modificar las relaciones existentes. La comprobación no corrige automáticamente inconsistencias previas.

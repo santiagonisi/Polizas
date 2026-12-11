@@ -3,6 +3,7 @@ const { Poliza, Obra, Aseguradora } = require('../models');
 const { TIPOS_POLIZA, ETAPAS_CADENA } = require('../config/polizaTypes');
 const { estadoPoliza } = require('../utils/estadoPoliza');
 const { eliminarArchivoSubido } = require('../middleware/upload');
+const { ErrorCadena, validarEnlace, validarCadenaEditada } = require('../services/reemplazoService');
 
 async function limpiarArchivoFallido(file) {
   try {
@@ -16,18 +17,10 @@ async function limpiarArchivoFallido(file) {
 
 function validarReemplazo(polizaAnterior, obraId, tipo) {
   if (!polizaAnterior) throw new Error('La póliza anterior seleccionada no existe.');
-  if (String(polizaAnterior.obraId) !== String(obraId)) {
-    throw new Error('Solo se puede reemplazar una póliza de la misma obra.');
-  }
   if (polizaAnterior.estado !== 'Vigente') {
     throw new Error('La póliza seleccionada ya no está vigente.');
   }
-
-  const etapaNueva = ETAPAS_CADENA[tipo];
-  const etapaAnterior = ETAPAS_CADENA[polizaAnterior.tipo];
-  if (!etapaNueva || !etapaAnterior || etapaAnterior >= etapaNueva) {
-    throw new Error('La póliza anterior debe pertenecer a una etapa previa de la cadena.');
-  }
+  validarEnlace(polizaAnterior, { obraId, tipo });
 }
 
 exports.index = async (req, res) => {
@@ -137,15 +130,7 @@ exports.mostrarEdicion = async (req, res) => {
 exports.actualizar = async (req, res) => {
   let guardada = false;
   try {
-    const poliza = await Poliza.findByPk(req.params.id);
-    if (!poliza) {
-      const limpieza = await limpiarArchivoFallido(req.file);
-      req.session.flash = { type: 'warning', msg: 'La póliza no existe.' + limpieza };
-      return res.redirect('/polizas');
-    }
-
     const { numero, tipo, obraId, aseguradoraId, tomador, monto, moneda, fechaEmision, fechaVencimiento, estado, observaciones } = req.body;
-
     const datosActualizados = {
       numero, tipo, obraId, aseguradoraId, tomador, monto, moneda,
       fechaEmision, fechaVencimiento, estado, observaciones
@@ -155,7 +140,20 @@ exports.actualizar = async (req, res) => {
       datosActualizados.archivoPdf = `/uploads/polizas/${req.file.filename}`;
     }
 
-    await poliza.update(datosActualizados);
+    const encontrada = await Poliza.sequelize.transaction(async transaction => {
+      const poliza = await Poliza.findByPk(req.params.id, { transaction });
+      if (!poliza) return false;
+      if (poliza.tipo !== tipo || String(poliza.obraId) !== String(obraId)) {
+        await validarCadenaEditada(poliza, datosActualizados, transaction);
+      }
+      await poliza.update(datosActualizados, { transaction });
+      return true;
+    });
+    if (!encontrada) {
+      const limpieza = await limpiarArchivoFallido(req.file);
+      req.session.flash = { type: 'warning', msg: 'La póliza no existe.' + limpieza };
+      return res.redirect('/polizas');
+    }
     guardada = true;
 
     req.session.flash = { type: 'success', msg: 'Póliza actualizada correctamente.' };
@@ -163,8 +161,9 @@ exports.actualizar = async (req, res) => {
   } catch (error) {
     console.error(error);
     const limpieza = guardada ? '' : await limpiarArchivoFallido(req.file);
-    req.session.flash = { type: 'danger', msg: 'Error al actualizar la póliza.' + limpieza };
-    res.redirect('/polizas');
+    const mensaje = error instanceof ErrorCadena ? error.message : 'Error al actualizar la póliza.';
+    req.session.flash = { type: 'danger', msg: mensaje + limpieza };
+    res.redirect(error instanceof ErrorCadena ? `/polizas/${encodeURIComponent(req.params.id)}/editar` : '/polizas');
   }
 };
 

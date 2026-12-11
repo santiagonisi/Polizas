@@ -73,6 +73,8 @@ test('retira el PDF recién subido si la póliza a editar no existe', async (t) 
   Poliza.findByPk = async () => null;
   t.after(() => { Poliza.findByPk = original; });
   const req = { params: { id: '1' }, session: {}, file: { path: archivo } };
+  req.body = {};
+  t.mock.method(Poliza.sequelize, 'transaction', async (callback) => callback({}));
   let destino;
   await controller.actualizar(req, { redirect: (url) => { destino = url; } });
   assert.equal(destino, '/polizas');
@@ -88,6 +90,7 @@ test('si falla la edición retira el archivo nuevo y conserva el anterior', asyn
   await fs.writeFile(anterior, '%PDF-anterior');
   await fs.writeFile(nuevo, '%PDF-nuevo');
   t.mock.method(Poliza, 'findByPk', async () => ({ update: async () => { throw new Error('Error de prueba'); } }));
+  t.mock.method(Poliza.sequelize, 'transaction', async (callback) => callback({}));
   t.mock.method(console, 'error', () => {});
   const req = { params: { id: '1' }, session: {}, body: {}, file: { path: nuevo, filename: 'nuevo.pdf' } };
   await controller.actualizar(req, { redirect: () => {} });
