@@ -92,7 +92,7 @@ test('si falla la edición retira el archivo nuevo y conserva el anterior', asyn
   t.mock.method(Poliza, 'findByPk', async () => ({ update: async () => { throw new Error('Error de prueba'); } }));
   t.mock.method(Poliza.sequelize, 'transaction', async (callback) => callback({}));
   t.mock.method(console, 'error', () => {});
-  const req = { params: { id: '1' }, session: {}, body: {}, file: { path: nuevo, filename: 'nuevo.pdf' } };
+  const req = { params: { id: '1' }, session: {}, body: { fechaEmision: '2026-01-01' }, file: { path: nuevo, filename: 'nuevo.pdf' } };
   await controller.actualizar(req, { redirect: () => {} });
   assert.equal(req.session.flash.type, 'danger');
   await assert.rejects(fs.stat(nuevo), { code: 'ENOENT' });

@@ -4,6 +4,7 @@ const path = require('path');
 const { Op } = require('sequelize');
 const { CargaPendiente, Poliza, Obra, Aseguradora, sequelize } = require('../models');
 const cargaService = require('../services/cargaService');
+const { erroresFechas } = require('../services/fechasPoliza');
 
 const pendingDir = path.join(__dirname, '..', 'uploads', 'pendientes');
 
@@ -29,12 +30,6 @@ function estadoDeDatos(data, errors = []) {
   return required.every((key) => data[key] !== '' && data[key] !== null && data[key] !== undefined)
     ? 'Datos extraídos'
     : 'Requiere revisión';
-}
-
-function fechaISOValida(value) {
-  if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
-  const date = new Date(`${value}T00:00:00Z`);
-  return !Number.isNaN(date.getTime()) && date.toISOString().slice(0, 10) === value;
 }
 
 async function marcarDuplicados(rows) {
@@ -127,6 +122,9 @@ exports.importarPDF = async (req, res, next) => {
       if (!extracted.datos.moneda) errors.push('No se detectó la moneda.');
       if (!extracted.datos.fechaEmision) errors.push('No se detectó la fecha de emisión.');
       if (!extracted.datos.fechaVencimiento) errors.push('No se detectó el vencimiento.');
+      if (extracted.datos.fechaEmision && extracted.datos.fechaVencimiento) {
+        errors.push(...erroresFechas(extracted.datos.fechaEmision, extracted.datos.fechaVencimiento));
+      }
       const normalizedNumber = cargaService.normalizar(extracted.datos.numero);
       const duplicate = normalizedNumber && (existingNumbers.has(normalizedNumber) || seenNumbers.has(normalizedNumber));
       if (normalizedNumber) seenNumbers.add(normalizedNumber);
@@ -187,8 +185,8 @@ exports.actualizar = async (req, res) => {
   const data = req.body;
   const numero = String(data.numero || '').trim();
   const monto = Number(String(data.monto || '').replace(',', '.'));
-  const emission = String(data.fechaEmision || '');
-  const expiration = String(data.fechaVencimiento || '');
+  const emission = String(data.fechaEmision ?? '');
+  const expiration = String(data.fechaVencimiento ?? '');
   const errors = [];
   if (!numero) errors.push('Ingresá el número de póliza.');
   if (!cargaService.tiposPoliza.includes(data.tipo)) errors.push('Seleccioná un tipo válido.');
@@ -196,8 +194,7 @@ exports.actualizar = async (req, res) => {
   if (!await Aseguradora.findByPk(data.aseguradoraId)) errors.push('Seleccioná una aseguradora registrada.');
   if (!Number.isFinite(monto) || monto <= 0) errors.push('El monto debe ser mayor que cero.');
   if (!['ARS', 'USD'].includes(data.moneda)) errors.push('La moneda debe ser ARS o USD.');
-  if (!fechaISOValida(emission)) errors.push('Ingresá una fecha de emisión válida.');
-  if (expiration && !fechaISOValida(expiration)) errors.push('Ingresá un vencimiento válido.');
+  errors.push(...erroresFechas(emission, expiration));
   if (errors.length) {
     req.session.flash = { type: 'danger', msg: errors.join(' ') };
     return res.redirect(`/cargas/${carga.id}`);
@@ -230,13 +227,13 @@ exports.confirmar = async (req, res) => {
   const carga = await CargaPendiente.findByPk(req.params.id);
   if (!carga || ['Confirmada', 'Rechazada'].includes(carga.estado)) return res.redirect('/cargas');
   const datos = parseJSON(carga.datos, {});
+  const erroresDeFecha = erroresFechas(datos.fechaEmision, datos.fechaVencimiento);
   const required = ['numero', 'tipo', 'obraId', 'aseguradoraId', 'fechaEmision'];
   const invalid = required.some((key) => datos[key] === '' || datos[key] === null || datos[key] === undefined) ||
     !cargaService.tiposPoliza.includes(datos.tipo) || !Number.isFinite(Number(datos.monto)) || Number(datos.monto) <= 0 ||
-    !['ARS', 'USD'].includes(datos.moneda) || !fechaISOValida(datos.fechaEmision) ||
-    (datos.fechaVencimiento && !fechaISOValida(datos.fechaVencimiento));
+    !['ARS', 'USD'].includes(datos.moneda) || erroresDeFecha.length > 0;
   if (invalid || !await Obra.findByPk(datos.obraId) || !await Aseguradora.findByPk(datos.aseguradoraId)) {
-    req.session.flash = { type: 'danger', msg: 'Completá y guardá todos los campos obligatorios antes de confirmar.' };
+    req.session.flash = { type: 'danger', msg: erroresDeFecha.join(' ') || 'Completá y guardá todos los campos obligatorios antes de confirmar.' };
     return res.redirect(`/cargas/${carga.id}`);
   }
   let copiedFile = null;

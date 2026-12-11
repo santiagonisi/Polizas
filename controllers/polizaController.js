@@ -4,6 +4,14 @@ const { TIPOS_POLIZA, ETAPAS_CADENA } = require('../config/polizaTypes');
 const { estadoPoliza } = require('../utils/estadoPoliza');
 const { eliminarArchivoSubido } = require('../middleware/upload');
 const { ErrorCadena, validarEnlace, validarCadenaEditada } = require('../services/reemplazoService');
+const { erroresFechas } = require('../services/fechasPoliza');
+
+class ErrorFechas extends Error {}
+
+function validarFechas(fechaEmision, fechaVencimiento) {
+  const errores = erroresFechas(fechaEmision, fechaVencimiento);
+  if (errores.length) throw new ErrorFechas(errores.join(' '));
+}
 
 async function limpiarArchivoFallido(file) {
   try {
@@ -78,6 +86,7 @@ exports.crear = async (req, res) => {
   let guardada = false;
   try {
     const { numero, tipo, obraId, aseguradoraId, tomador, monto, moneda, fechaEmision, fechaVencimiento, observaciones } = req.body;
+    validarFechas(fechaEmision, fechaVencimiento);
     const archivoPdf = req.file ? `/uploads/polizas/${req.file.filename}` : null;
     const reemplazaAId = req.body.reemplazaAId || null;
 
@@ -143,6 +152,7 @@ exports.actualizar = async (req, res) => {
     const encontrada = await Poliza.sequelize.transaction(async transaction => {
       const poliza = await Poliza.findByPk(req.params.id, { transaction });
       if (!poliza) return false;
+      validarFechas(fechaEmision, fechaVencimiento);
       if (poliza.tipo !== tipo || String(poliza.obraId) !== String(obraId)) {
         await validarCadenaEditada(poliza, datosActualizados, transaction);
       }
@@ -161,9 +171,10 @@ exports.actualizar = async (req, res) => {
   } catch (error) {
     console.error(error);
     const limpieza = guardada ? '' : await limpiarArchivoFallido(req.file);
-    const mensaje = error instanceof ErrorCadena ? error.message : 'Error al actualizar la póliza.';
+    const errorValidacion = error instanceof ErrorCadena || error instanceof ErrorFechas;
+    const mensaje = errorValidacion ? error.message : 'Error al actualizar la póliza.';
     req.session.flash = { type: 'danger', msg: mensaje + limpieza };
-    res.redirect(error instanceof ErrorCadena ? `/polizas/${encodeURIComponent(req.params.id)}/editar` : '/polizas');
+    res.redirect(errorValidacion ? `/polizas/${encodeURIComponent(req.params.id)}/editar` : '/polizas');
   }
 };
 

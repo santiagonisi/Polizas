@@ -3,6 +3,7 @@ const { createCanvas } = require('@napi-rs/canvas');
 const fs = require('fs/promises');
 const os = require('os');
 const path = require('path');
+const { erroresFechas } = require('./fechasPoliza');
 
 const tiposPoliza = [
   'Cumplimiento de Contrato',
@@ -55,12 +56,6 @@ function parseFecha(value) {
   match = text.match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/);
   if (!match) return '';
   return `${match[1]}-${match[2].padStart(2, '0')}-${match[3].padStart(2, '0')}`;
-}
-
-function fechaValida(value) {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
-  const date = new Date(`${value}T00:00:00Z`);
-  return !Number.isNaN(date.getTime()) && date.toISOString().slice(0, 10) === value;
 }
 
 function parseMonto(value) {
@@ -154,11 +149,7 @@ async function leerExcel(buffer, obras, aseguradoras) {
     if (!aseguradora) errores.push('La aseguradora no coincide con una registrada.');
     if (!Number.isFinite(raw.monto) || raw.monto <= 0) errores.push('El monto debe ser un número mayor que cero.');
     if (!['ARS', 'USD'].includes(raw.moneda)) errores.push('La moneda debe ser ARS o USD.');
-    if (!fechaValida(raw.fechaEmision)) errores.push('La fecha de emisión no es válida.');
-    if (raw.fechaVencimiento && !fechaValida(raw.fechaVencimiento)) errores.push('La fecha de vencimiento no es válida.');
-    if (raw.fechaVencimiento && fechaValida(raw.fechaVencimiento) && fechaValida(raw.fechaEmision) && raw.fechaVencimiento < raw.fechaEmision) {
-      errores.push('El vencimiento no puede ser anterior a la emisión.');
-    }
+    errores.push(...erroresFechas(raw.fechaEmision, raw.fechaVencimiento));
 
     rows.push({
       fila: rowNumber,
