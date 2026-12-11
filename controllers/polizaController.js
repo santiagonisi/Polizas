@@ -1,6 +1,7 @@
 const { Op } = require('sequelize');
 const { Poliza, Obra, Aseguradora } = require('../models');
 const { TIPOS_POLIZA, ETAPAS_CADENA } = require('../config/polizaTypes');
+const { estadoPoliza } = require('../utils/estadoPoliza');
 
 function validarReemplazo(polizaAnterior, obraId, tipo) {
   if (!polizaAnterior) throw new Error('La póliza anterior seleccionada no existe.');
@@ -40,8 +41,6 @@ exports.index = async (req, res) => {
     });
 
     const totalPages = Math.max(Math.ceil(count / perPage), 1);
-    const hoy = new Date();
-
     res.render('polizas/index', {
       title: 'Pólizas',
       polizas: rows,
@@ -49,7 +48,7 @@ exports.index = async (req, res) => {
       page,
       totalPages,
       search,
-      hoy
+      estadoPoliza
     });
   } catch (error) {
     console.error(error);

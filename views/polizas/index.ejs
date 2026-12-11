@@ -29,7 +29,7 @@
     </thead>
     <tbody>
       <% polizas.forEach(p => { %>
-        <% const vencida = p.fechaVencimiento && new Date(p.fechaVencimiento) < hoy; %>
+        <% const estado = estadoPoliza(p); %>
         <tr>
           <td><%= p.numero %></td>
           <td><%= p.tipo %></td>
@@ -39,10 +39,10 @@
           <td><%= p.fechaEmision %></td>
           <td><%= p.fechaVencimiento || '-' %></td>
           <td>
-            <% if (vencida && p.estado === 'Vigente') { %>
+            <% if (estado === 'Vencida') { %>
               <span class="badge bg-danger">Vencida</span>
             <% } else { %>
-              <span class="badge bg-warning text-dark"><%= p.estado %></span>
+              <span class="badge bg-warning text-dark"><%= estado %></span>
             <% } %>
           </td>
           <td>

@@ -24,13 +24,14 @@
     </thead>
     <tbody>
       <% polizas.forEach(p => { %>
-        <% const claseEstado = p.estado === 'Pendiente de cancelación' ? 'bg-warning text-dark' : p.estado === 'Cancelada' ? 'bg-secondary' : p.estado === 'Vencida' ? 'bg-danger' : p.estado === 'Vigente' ? 'bg-success' : 'bg-info text-dark'; %>
-        <tr class="<%= p.estado === 'Pendiente de cancelación' ? 'table-warning' : '' %>">
+        <% const estado = estadoPoliza(p); %>
+        <% const claseEstado = estado === 'Pendiente de cancelación' ? 'bg-warning text-dark' : estado === 'Cancelada' ? 'bg-secondary' : estado === 'Vencida' ? 'bg-danger' : estado === 'Vigente' ? 'bg-success' : 'bg-info text-dark'; %>
+        <tr class="<%= estado === 'Pendiente de cancelación' ? 'table-warning' : '' %>">
           <td><%= p.tipo %></td>
           <td><%= p.numero %></td>
           <td><%= p.fechaEmision %></td>
           <td><%= p.fechaVencimiento || '-' %></td>
-          <td><span class="badge <%= claseEstado %>"><%= p.estado %></span></td>
+          <td><span class="badge <%= claseEstado %>"><%= estado %></span></td>
           <td>
             <% if (p.reemplazaA) { %>
               Reemplaza <%= p.reemplazaA.tipo %> (<%= p.reemplazaA.numero %>)

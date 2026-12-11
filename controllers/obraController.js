@@ -1,5 +1,6 @@
 const { Obra, Poliza } = require('../models');
 const { ETAPAS_CADENA } = require('../config/polizaTypes');
+const { estadoPoliza } = require('../utils/estadoPoliza');
 
 exports.index = async (req, res) => {
   const page = parseInt(req.query.page) || 1;
@@ -69,5 +70,5 @@ exports.verPolizas = async (req, res) => {
     return etapaA - etapaB || a.fechaEmision.localeCompare(b.fechaEmision);
   });
 
-  res.render('obras/polizas', { title: `Pólizas | ${obra.nombre}`, obra, polizas });
+  res.render('obras/polizas', { title: `Pólizas | ${obra.nombre}`, obra, polizas, estadoPoliza });
 };
