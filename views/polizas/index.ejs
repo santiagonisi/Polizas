@@ -57,11 +57,14 @@
               <a href="/polizas/<%= p.id %>/editar" class="btn btn-primary btn-sm">
                 <i class="bi bi-pencil"></i>
               </a>
-              <button class="btn btn-danger btn-sm" data-bs-toggle="modal" data-bs-target="#eliminarPoliza<%= p.id %>">
-                <i class="bi bi-trash"></i>
-              </button>
+              <% if (usuario && usuario.rol === 'admin') { %>
+                <button class="btn btn-danger btn-sm" data-bs-toggle="modal" data-bs-target="#eliminarPoliza<%= p.id %>">
+                  <i class="bi bi-trash"></i>
+                </button>
+              <% } %>
             </div>
 
+            <% if (usuario && usuario.rol === 'admin') { %>
             <div class="modal fade" id="eliminarPoliza<%= p.id %>">
               <div class="modal-dialog">
                 <div class="modal-content">
@@ -73,6 +76,7 @@
                     </form>
                     <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
                   </div>
+                  <% } %>
                 </div>
               </div>
             </div>
