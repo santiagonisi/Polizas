@@ -10,6 +10,7 @@ const { initModels } = require('./models');
 const { loadUser, requireAuth, requireAdmin } = require('./middleware/auth');
 const { protegerCsrf } = require('./middleware/csrf');
 const { configurarSesion, exigirHttps } = require('./config/sesion');
+const { crearAlmacenSesiones, rutaSesiones } = require('./config/almacenSesiones');
 
 const dashboardRoutes = require('./routes/dashboardRoutes');
 const authRoutes = require('./routes/authRoutes');
@@ -24,10 +25,12 @@ const documentController = require('./controllers/documentController');
 const app = express();
 const PORT = process.env.PORT || 3000;
 const configuracionSesion = configurarSesion(process.env);
+const almacenSesiones = configuracionSesion.produccion
+  ? crearAlmacenSesiones(rutaSesiones(process.env, __dirname))
+  : null;
 if (configuracionSesion.produccion) {
   app.set('trust proxy', configuracionSesion.proxy);
   app.use(exigirHttps);
-  console.warn('Las sesiones siguen en memoria; configurá un almacén persistente antes de usar producción.');
 }
 
 // Vistas
@@ -44,9 +47,10 @@ app.use(methodOverride('_method'));
 app.use(express.static(path.join(__dirname, 'public')));
 
 // Sesión
-// Nota: se usa el MemoryStore por defecto para esta etapa inicial (desarrollo).
-// Antes de producción, reemplazar por un store persistente (Redis, Postgres, etc).
-app.use(session(configuracionSesion.opciones));
+app.use(session({
+  ...configuracionSesion.opciones,
+  ...(almacenSesiones ? { store: almacenSesiones.store } : {})
+}));
 
 app.use(protegerCsrf);
 app.use(loadUser);
@@ -83,6 +87,7 @@ app.use((req, res) => {
 async function start() {
   try {
     await initModels();
+    if (almacenSesiones) await almacenSesiones.iniciar();
     app.listen(PORT, () => {
       console.log(`Servidor corriendo en http://localhost:${PORT}`);
     });

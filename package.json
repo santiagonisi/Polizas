@@ -16,6 +16,7 @@
   "dependencies": {
     "@napi-rs/canvas": "^1.0.13",
     "bcryptjs": "^2.4.3",
+    "connect-session-sequelize": "^8.0.6",
     "dotenv": "^16.4.5",
     "ejs": "^3.1.10",
     "exceljs": "^4.4.0",
