@@ -8,6 +8,7 @@ const expressLayouts = require('express-ejs-layouts');
 
 const { initModels } = require('./models');
 const { loadUser, requireAuth, requireAdmin } = require('./middleware/auth');
+const { protegerCsrf } = require('./middleware/csrf');
 
 const dashboardRoutes = require('./routes/dashboardRoutes');
 const authRoutes = require('./routes/authRoutes');
@@ -49,6 +50,7 @@ app.use(session({
   }
 }));
 
+app.use(protegerCsrf);
 app.use(loadUser);
 app.get('/uploads/polizas/:filename', requireAuth, documentController.legacyPoliza);
 

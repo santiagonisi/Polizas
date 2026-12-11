@@ -13,8 +13,9 @@ const modulos = [
 
 test('solo el administrador puede eliminar y el operador conserva la edición', async (t) => {
   const app = express();
+  app.use(express.urlencoded({ extended: true }));
   app.use((req, res, next) => {
-    req.session = { usuario: { rol: req.get('x-rol') } };
+    req.session = { usuario: { rol: req.get('x-rol') }, csrfToken: 'token-de-prueba' };
     next();
   });
   for (const modulo of modulos) {
@@ -36,7 +37,8 @@ test('solo el administrador puede eliminar y el operador conserva la edición', 
   const url = `http://127.0.0.1:${server.address().port}`;
   for (const { ruta } of modulos) {
     const solicitud = (rol, sufijo) => fetch(`${url}/${ruta}/1${sufijo}`, {
-      method: 'POST', headers: { 'x-rol': rol }, redirect: 'manual'
+      method: 'POST', headers: { 'x-rol': rol, 'content-type': 'application/x-www-form-urlencoded' },
+      body: new URLSearchParams({ _csrf: 'token-de-prueba' }), redirect: 'manual'
     });
     const denegada = await solicitud('usuario', '/eliminar');
     assert.equal(denegada.status, 302, ruta);
@@ -54,7 +56,7 @@ test('los botones de eliminación solo aparecen para administradores', async () 
   ];
   for (const vista of vistas) {
     const plantilla = await fs.readFile(path.join(__dirname, '..', 'views', vista.archivo, 'index.ejs'), 'utf8');
-    const renderizar = (rol) => ejs.render(plantilla, { ...vista.datos, usuario: { rol } });
+    const renderizar = (rol) => ejs.render(plantilla, { ...vista.datos, usuario: { rol }, csrfToken: 'token-de-prueba' });
     assert.ok(renderizar('admin').includes(vista.accion), vista.archivo);
     assert.ok(!renderizar('usuario').includes(vista.accion), vista.archivo);
   }

@@ -3,6 +3,7 @@ const crypto = require('crypto');
 const multer = require('multer');
 const fs = require('fs');
 const archivos = require('fs/promises');
+const { verificarCsrf } = require('./csrf');
 
 const uploadDir = path.join(__dirname, '..', 'uploads', 'polizas');
 fs.mkdirSync(uploadDir, { recursive: true });
@@ -37,37 +38,39 @@ function crearSubidaPdf(directorio) {
         };
         return res.redirect(volver());
       }
-      if (!req.file) return next();
-      if (!req.file.buffer.subarray(0, 5).equals(Buffer.from('%PDF-'))) {
-        req.session.flash = { type: 'danger', msg: 'El archivo no tiene una firma PDF válida.' };
-        return res.redirect(volver());
-      }
+      verificarCsrf(req, res, async () => {
+        if (!req.file) return next();
+        if (!req.file.buffer.subarray(0, 5).equals(Buffer.from('%PDF-'))) {
+          req.session.flash = { type: 'danger', msg: 'El archivo no tiene una firma PDF válida.' };
+          return res.redirect(volver());
+        }
 
-      const filename = `${crypto.randomUUID()}.pdf`;
-      const destino = path.join(directorio, filename);
-      let creado = false;
-      try {
-        const archivo = await archivos.open(destino, 'wx');
-        creado = true;
+        const filename = `${crypto.randomUUID()}.pdf`;
+        const destino = path.join(directorio, filename);
+        let creado = false;
         try {
-          await archivo.writeFile(req.file.buffer);
-        } finally {
-          await archivo.close();
-        }
-        req.file.filename = filename;
-        req.file.path = destino;
-        delete req.file.buffer;
-        next();
-      } catch (writeError) {
-        if (creado) {
+          const archivo = await archivos.open(destino, 'wx');
+          creado = true;
           try {
-            await archivos.unlink(destino);
-          } catch (cleanupError) {
-            return next(new AggregateError([writeError, cleanupError], `No se pudo retirar el archivo incompleto: ${destino}`));
+            await archivo.writeFile(req.file.buffer);
+          } finally {
+            await archivo.close();
           }
+          req.file.filename = filename;
+          req.file.path = destino;
+          delete req.file.buffer;
+          next();
+        } catch (writeError) {
+          if (creado) {
+            try {
+              await archivos.unlink(destino);
+            } catch (cleanupError) {
+              return next(new AggregateError([writeError, cleanupError], `No se pudo retirar el archivo incompleto: ${destino}`));
+            }
+          }
+          next(writeError);
         }
-        next(writeError);
-      }
+      });
     });
   };
 }

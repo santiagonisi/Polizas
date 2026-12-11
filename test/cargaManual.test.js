@@ -7,12 +7,14 @@ const express = require('express');
 const { crearSubidaPdf } = require('../middleware/upload');
 const controller = require('../controllers/polizaController');
 const { Poliza } = require('../models');
+const { protegerCsrf } = require('../middleware/csrf');
 
 async function servidor(t) {
   const directorio = await fs.mkdtemp(path.join(os.tmpdir(), 'polizas-upload-test-'));
   t.after(() => fs.rm(directorio, { recursive: true, force: true }));
   const app = express();
-  app.use((req, res, next) => { req.session = {}; next(); });
+  app.use((req, res, next) => { req.session = { csrfToken: 'token-de-prueba' }; next(); });
+  app.use(protegerCsrf);
   app.post('/polizas', crearSubidaPdf(directorio), (req, res) => res.json({ filename: req.file && req.file.filename }));
   app.use((error, req, res, next) => res.status(500).send(error.message));
   const server = await new Promise((resolve) => {
@@ -22,8 +24,9 @@ async function servidor(t) {
   return { directorio, url: `http://127.0.0.1:${server.address().port}/polizas` };
 }
 
-function enviar(url, contenido, tipo = 'application/pdf') {
+function enviar(url, contenido, tipo = 'application/pdf', token = 'token-de-prueba') {
   const form = new FormData();
+  if (token) form.append('_csrf', token);
   form.append('archivoPdf', new Blob([contenido], { type: tipo }), 'archivo.pdf');
   return fetch(url, { method: 'POST', body: form, redirect: 'manual' });
 }
@@ -51,6 +54,13 @@ test('rechaza archivos con firma o tipo incorrecto y archivos mayores de 10 MB',
     assert.equal(respuesta.status, 302);
     assert.equal(respuesta.headers.get('location'), '/polizas/nueva');
   }
+  assert.deepEqual(await fs.readdir(directorio), []);
+});
+
+test('no guarda archivos si falta el token de seguridad', async (t) => {
+  const { directorio, url } = await servidor(t);
+  const respuesta = await enviar(url, '%PDF-prueba', 'application/pdf', null);
+  assert.equal(respuesta.status, 403);
   assert.deepEqual(await fs.readdir(directorio), []);
 });
 

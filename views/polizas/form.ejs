@@ -1,6 +1,7 @@
 <h2 class="section-title"><%= poliza ? 'Editar Póliza' : 'Nueva Póliza' %></h2>
 
 <form method="POST" action="<%= poliza ? '/polizas/' + poliza.id : '/polizas' %>" enctype="multipart/form-data" class="card p-3 shadow-sm">
+  <input type="hidden" name="_csrf" value="<%= csrfToken %>">
   <div class="row g-3">
     <div class="col-md-4">
       <label class="form-label">Número de Póliza</label>

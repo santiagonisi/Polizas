@@ -3,6 +3,7 @@
 <div class="card mb-4 shadow-sm">
   <div class="card-body">
     <form method="POST" action="/aseguradoras" class="row g-3">
+      <input type="hidden" name="_csrf" value="<%= csrfToken %>">
       <div class="col-md-4"><input class="form-control" name="razonSocial" placeholder="Razón Social" required></div>
       <div class="col-md-4"><input class="form-control" name="cuit" placeholder="CUIT"></div>
       <div class="col-md-4"><input class="form-control" name="contacto" placeholder="Contacto"></div>
@@ -50,6 +51,7 @@
             <div class="modal fade" id="editarAseguradora<%= a.id %>">
               <div class="modal-dialog">
                 <form method="POST" action="/aseguradoras/<%= a.id %>">
+                  <input type="hidden" name="_csrf" value="<%= csrfToken %>">
                   <div class="modal-content">
                     <div class="modal-header"><h5 class="modal-title">Editar Aseguradora</h5>
                       <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
@@ -92,6 +94,7 @@
                   <div class="modal-body">¿Eliminar la aseguradora <%= a.razonSocial %>?</div>
                   <div class="modal-footer">
                     <form action="/aseguradoras/<%= a.id %>/eliminar" method="POST">
+                      <input type="hidden" name="_csrf" value="<%= csrfToken %>">
                       <button type="submit" class="btn btn-danger">Eliminar</button>
                     </form>
                     <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>

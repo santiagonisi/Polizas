@@ -3,6 +3,7 @@
 <div class="card mb-4 shadow-sm">
   <div class="card-body">
     <form method="POST" action="/obras" class="row g-3">
+      <input type="hidden" name="_csrf" value="<%= csrfToken %>">
       <div class="col-md-4"><input class="form-control" name="nombre" placeholder="Nombre de la Obra" required></div>
       <div class="col-md-4"><input class="form-control" name="comitente" placeholder="Comitente" required></div>
       <div class="col-md-4"><input class="form-control" name="ubicacion" placeholder="Ubicación"></div>
@@ -56,6 +57,7 @@
             <div class="modal fade" id="editarObra<%= o.id %>">
               <div class="modal-dialog">
                 <form method="POST" action="/obras/<%= o.id %>">
+                  <input type="hidden" name="_csrf" value="<%= csrfToken %>">
                   <div class="modal-content">
                     <div class="modal-header"><h5 class="modal-title">Editar Obra</h5>
                       <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
@@ -93,6 +95,7 @@
                   <div class="modal-body">¿Eliminar la obra <%= o.nombre %>?</div>
                   <div class="modal-footer">
                     <form action="/obras/<%= o.id %>/eliminar" method="POST">
+                      <input type="hidden" name="_csrf" value="<%= csrfToken %>">
                       <button type="submit" class="btn btn-danger">Eliminar</button>
                     </form>
                     <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>

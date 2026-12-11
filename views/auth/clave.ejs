@@ -1,5 +1,6 @@
 <h2 class="section-title">Cambiar contraseña</h2>
 <form method="POST" action="/auth/clave" class="card p-3 shadow-sm">
+  <input type="hidden" name="_csrf" value="<%= csrfToken %>">
   <div class="mb-3">
     <label class="form-label" for="actual">Contraseña actual</label>
     <input class="form-control" id="actual" name="actual" type="password" autocomplete="current-password" required>

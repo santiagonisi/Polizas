@@ -7,6 +7,6 @@ router.get('/login', authController.mostrarLogin);
 router.post('/login', authController.login);
 router.get('/clave', requireAuth, authController.mostrarCambioClave);
 router.post('/clave', requireAuth, authController.cambiarClave);
-router.get('/logout', authController.logout);
+router.post('/logout', authController.logout);
 
 module.exports = router;

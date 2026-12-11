@@ -72,6 +72,7 @@
                   <div class="modal-body">¿Eliminar la póliza <%= p.numero %>?</div>
                   <div class="modal-footer">
                     <form action="/polizas/<%= p.id %>/eliminar" method="POST">
+                      <input type="hidden" name="_csrf" value="<%= csrfToken %>">
                       <button type="submit" class="btn btn-danger">Eliminar</button>
                     </form>
                     <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>

@@ -46,6 +46,7 @@
               <a href="/polizas/<%= p.id %>/editar" class="btn btn-outline-primary btn-sm" title="Editar póliza"><i class="bi bi-pencil"></i></a>
               <% if (p.estado === 'Pendiente de cancelación') { %>
                 <form method="POST" action="/polizas/<%= p.id %>/cancelar" onsubmit="return confirm('¿Confirmás que esta póliza ya fue cancelada?')">
+                  <input type="hidden" name="_csrf" value="<%= csrfToken %>">
                   <button type="submit" class="btn btn-success btn-sm">Confirmar cancelación</button>
                 </form>
               <% } %>

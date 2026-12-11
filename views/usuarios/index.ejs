@@ -4,6 +4,7 @@
   <div class="card-body">
     <h5>Agregar usuario</h5>
     <form method="POST" action="/usuarios" class="row g-3">
+      <input type="hidden" name="_csrf" value="<%= csrfToken %>">
       <div class="col-md-4"><label class="form-label">Nombre</label><input class="form-control" name="nombre" required></div>
       <div class="col-md-4"><label class="form-label">Correo</label><input class="form-control" name="email" type="email" required></div>
       <div class="col-md-2"><label class="form-label">Rol</label><select class="form-select" name="rol"><option value="usuario">Operador</option><option value="admin">Administrador</option></select></div>
@@ -29,6 +30,7 @@
             <div class="modal fade" id="editarUsuario<%= u.id %>" tabindex="-1">
               <div class="modal-dialog">
                 <form method="POST" action="/usuarios/<%= u.id %>" class="modal-content">
+                  <input type="hidden" name="_csrf" value="<%= csrfToken %>">
                   <div class="modal-header"><h5 class="modal-title">Editar usuario</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
                   <div class="modal-body">
                     <div class="mb-2"><label class="form-label">Nombre</label><input class="form-control" name="nombre" value="<%= u.nombre %>" required></div>

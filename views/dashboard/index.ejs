@@ -53,6 +53,7 @@
                 <td><%= p.reemplazadaPor && p.reemplazadaPor.length ? p.reemplazadaPor.map(sucesora => `${sucesora.tipo} (${sucesora.numero})`).join(', ') : '-' %></td>
                 <td>
                   <form method="POST" action="/polizas/<%= p.id %>/cancelar" onsubmit="return confirm('¿Confirmás que esta póliza ya fue cancelada?')">
+                    <input type="hidden" name="_csrf" value="<%= csrfToken %>">
                     <button type="submit" class="btn btn-success btn-sm">Confirmar cancelación</button>
                   </form>
                 </td>

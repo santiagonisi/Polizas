@@ -16,6 +16,7 @@
 
 <% if (!['Confirmada', 'Rechazada'].includes(carga.estado)) { %>
   <form method="POST" action="/cargas/<%= carga.id %>" class="card shadow-sm mb-4">
+    <input type="hidden" name="_csrf" value="<%= csrfToken %>">
     <div class="card-body">
       <div class="row g-3">
         <div class="col-md-4"><label class="form-label">Número de póliza *</label><input class="form-control" name="numero" value="<%= datos.numero || '' %>" required></div>
@@ -35,8 +36,8 @@
     </div>
   </form>
   <div class="d-flex gap-2 mb-4">
-    <form method="POST" action="/cargas/<%= carga.id %>/confirmar"><button class="btn btn-primary" type="submit"><i class="bi bi-check2-circle"></i> Confirmar póliza</button></form>
-    <form method="POST" action="/cargas/<%= carga.id %>/rechazar" onsubmit="return confirm('¿Rechazar esta carga?')"><button class="btn btn-outline-danger" type="submit">Rechazar documento</button></form>
+    <form method="POST" action="/cargas/<%= carga.id %>/confirmar"><input type="hidden" name="_csrf" value="<%= csrfToken %>"><button class="btn btn-primary" type="submit"><i class="bi bi-check2-circle"></i> Confirmar póliza</button></form>
+    <form method="POST" action="/cargas/<%= carga.id %>/rechazar" onsubmit="return confirm('¿Rechazar esta carga?')"><input type="hidden" name="_csrf" value="<%= csrfToken %>"><button class="btn btn-outline-danger" type="submit">Rechazar documento</button></form>
   </div>
 <% } %>
 
