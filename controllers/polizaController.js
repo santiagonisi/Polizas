@@ -2,6 +2,17 @@ const { Op } = require('sequelize');
 const { Poliza, Obra, Aseguradora } = require('../models');
 const { TIPOS_POLIZA, ETAPAS_CADENA } = require('../config/polizaTypes');
 const { estadoPoliza } = require('../utils/estadoPoliza');
+const { eliminarArchivoSubido } = require('../middleware/upload');
+
+async function limpiarArchivoFallido(file) {
+  try {
+    await eliminarArchivoSubido(file);
+    return '';
+  } catch (error) {
+    console.error('No se pudo retirar el archivo recién subido:', error);
+    return ' No se pudo retirar el archivo temporal; avisá al administrador.';
+  }
+}
 
 function validarReemplazo(polizaAnterior, obraId, tipo) {
   if (!polizaAnterior) throw new Error('La póliza anterior seleccionada no existe.');
@@ -71,6 +82,7 @@ exports.mostrarFormulario = async (req, res) => {
 };
 
 exports.crear = async (req, res) => {
+  let guardada = false;
   try {
     const { numero, tipo, obraId, aseguradoraId, tomador, monto, moneda, fechaEmision, fechaVencimiento, observaciones } = req.body;
     const archivoPdf = req.file ? `/uploads/polizas/${req.file.filename}` : null;
@@ -93,6 +105,7 @@ exports.crear = async (req, res) => {
         await anterior.update({ estado: 'Pendiente de cancelación' }, { transaction });
       }
     });
+    guardada = true;
 
     req.session.flash = {
       type: 'success',
@@ -103,7 +116,8 @@ exports.crear = async (req, res) => {
     res.redirect('/polizas');
   } catch (error) {
     console.error(error);
-    req.session.flash = { type: 'danger', msg: error.message || 'Error al crear la póliza.' };
+    const limpieza = guardada ? '' : await limpiarArchivoFallido(req.file);
+    req.session.flash = { type: 'danger', msg: (error.message || 'Error al crear la póliza.') + limpieza };
     res.redirect('/polizas/nueva');
   }
 };
@@ -121,9 +135,14 @@ exports.mostrarEdicion = async (req, res) => {
 };
 
 exports.actualizar = async (req, res) => {
+  let guardada = false;
   try {
     const poliza = await Poliza.findByPk(req.params.id);
-    if (!poliza) return res.redirect('/polizas');
+    if (!poliza) {
+      const limpieza = await limpiarArchivoFallido(req.file);
+      req.session.flash = { type: 'warning', msg: 'La póliza no existe.' + limpieza };
+      return res.redirect('/polizas');
+    }
 
     const { numero, tipo, obraId, aseguradoraId, tomador, monto, moneda, fechaEmision, fechaVencimiento, estado, observaciones } = req.body;
 
@@ -137,12 +156,14 @@ exports.actualizar = async (req, res) => {
     }
 
     await poliza.update(datosActualizados);
+    guardada = true;
 
     req.session.flash = { type: 'success', msg: 'Póliza actualizada correctamente.' };
     res.redirect('/polizas');
   } catch (error) {
     console.error(error);
-    req.session.flash = { type: 'danger', msg: 'Error al actualizar la póliza.' };
+    const limpieza = guardada ? '' : await limpiarArchivoFallido(req.file);
+    req.session.flash = { type: 'danger', msg: 'Error al actualizar la póliza.' + limpieza };
     res.redirect('/polizas');
   }
 };
