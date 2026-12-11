@@ -8,6 +8,7 @@
     "dev": "nodemon server.js",
     "test": "node --test",
     "respaldo": "node scripts/respaldo.js",
+    "configurar-admin": "node scripts/configurar-admin.js",
     "seed": "node scripts/seed.js"
   },
   "author": "IARSA",
