@@ -26,11 +26,15 @@
           <li class="nav-item">
             <a class="nav-link" href="/cargas">Carga asistida</a>
           </li>
+          <% if (usuario.rol === 'admin') { %>
+            <li class="nav-item"><a class="nav-link" href="/usuarios">Usuarios</a></li>
+          <% } %>
         </ul>
         <ul class="navbar-nav ms-auto">
           <li class="nav-item">
             <span class="nav-link text-warning"><%= usuario.nombre %></span>
           </li>
+          <li class="nav-item"><a class="nav-link" href="/auth/clave">Cambiar contraseña</a></li>
           <li class="nav-item">
             <a class="nav-link" href="/auth/logout">Cerrar sesión</a>
           </li>

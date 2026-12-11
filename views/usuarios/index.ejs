@@ -1,0 +1,51 @@
+<h2 class="section-title">Gestión de usuarios</h2>
+
+<div class="card mb-4 shadow-sm">
+  <div class="card-body">
+    <h5>Agregar usuario</h5>
+    <form method="POST" action="/usuarios" class="row g-3">
+      <div class="col-md-4"><label class="form-label">Nombre</label><input class="form-control" name="nombre" required></div>
+      <div class="col-md-4"><label class="form-label">Correo</label><input class="form-control" name="email" type="email" required></div>
+      <div class="col-md-2"><label class="form-label">Rol</label><select class="form-select" name="rol"><option value="usuario">Operador</option><option value="admin">Administrador</option></select></div>
+      <div class="col-md-2"><label class="form-label">Estado</label><select class="form-select" name="estado"><option value="Activo">Activo</option><option value="Inactivo">Inactivo</option></select></div>
+      <div class="col-md-4"><label class="form-label">Contraseña inicial</label><input class="form-control" name="password" type="password" minlength="12" autocomplete="new-password" required></div>
+      <div class="col-md-4"><label class="form-label">Repetir contraseña</label><input class="form-control" name="confirmacion" type="password" minlength="12" autocomplete="new-password" required></div>
+      <div class="col-12"><button class="btn btn-primary" type="submit">Agregar usuario</button></div>
+    </form>
+  </div>
+</div>
+
+<div class="table-responsive">
+  <table class="table table-hover table-bordered border-secondary-subtle shadow-sm align-middle">
+    <thead class="table-light"><tr><th>Nombre</th><th>Correo</th><th>Rol</th><th>Estado</th><th>Acciones</th></tr></thead>
+    <tbody>
+      <% usuarios.forEach(u => { %>
+        <tr>
+          <td><%= u.nombre %></td><td><%= u.email %></td>
+          <td><%= u.rol === 'admin' ? 'Administrador' : 'Operador' %></td>
+          <td><%= u.estado %></td>
+          <td>
+            <button class="btn btn-primary btn-sm" data-bs-toggle="modal" data-bs-target="#editarUsuario<%= u.id %>">Editar</button>
+            <div class="modal fade" id="editarUsuario<%= u.id %>" tabindex="-1">
+              <div class="modal-dialog">
+                <form method="POST" action="/usuarios/<%= u.id %>" class="modal-content">
+                  <div class="modal-header"><h5 class="modal-title">Editar usuario</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+                  <div class="modal-body">
+                    <div class="mb-2"><label class="form-label">Nombre</label><input class="form-control" name="nombre" value="<%= u.nombre %>" required></div>
+                    <div class="mb-2"><label class="form-label">Correo</label><input class="form-control" name="email" type="email" value="<%= u.email %>" required></div>
+                    <div class="mb-2"><label class="form-label">Rol</label><select class="form-select" name="rol"><option value="usuario" <%= u.rol === 'usuario' ? 'selected' : '' %>>Operador</option><option value="admin" <%= u.rol === 'admin' ? 'selected' : '' %>>Administrador</option></select></div>
+                    <div class="mb-2"><label class="form-label">Estado</label><select class="form-select" name="estado"><option value="Activo" <%= u.estado === 'Activo' ? 'selected' : '' %>>Activo</option><option value="Inactivo" <%= u.estado === 'Inactivo' ? 'selected' : '' %>>Inactivo</option></select></div>
+                    <div class="mb-2"><label class="form-label">Contraseña nueva (opcional)</label><input class="form-control" name="password" type="password" minlength="12" autocomplete="new-password"></div>
+                    <div class="mb-2"><label class="form-label">Repetir contraseña nueva</label><input class="form-control" name="confirmacion" type="password" minlength="12" autocomplete="new-password"></div>
+                  </div>
+                  <div class="modal-footer"><button class="btn btn-primary" type="submit">Guardar</button><button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button></div>
+                </form>
+              </div>
+            </div>
+          </td>
+        </tr>
+      <% }) %>
+      <% if (!usuarios.length) { %><tr><td colspan="5" class="text-center text-muted">No hay usuarios registrados.</td></tr><% } %>
+    </tbody>
+  </table>
+</div>

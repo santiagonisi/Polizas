@@ -1,18 +1,15 @@
 require('dotenv').config();
 const readline = require('readline');
 const { Writable } = require('stream');
-const bcrypt = require('bcryptjs');
 const { initModels, sequelize, Usuario } = require('../models');
+const { cifrarClave } = require('../services/claveService');
 
 async function establecerClaveAdmin({ email, password, usuarioModel, database }) {
   const correo = email.trim().toLowerCase();
   if (!correo || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(correo)) {
     throw new Error('Ingresá un correo válido.');
   }
-  if (password.length < 12 || Buffer.byteLength(password, 'utf8') > 72) {
-    throw new Error('La clave debe tener al menos 12 caracteres y no superar 72 bytes en UTF-8.');
-  }
-  const hash = await bcrypt.hash(password, 12);
+  const hash = await cifrarClave(password);
   return database.transaction(async (transaction) => {
     const usuario = await usuarioModel.findOne({ where: { email: correo }, transaction });
     if (usuario) {

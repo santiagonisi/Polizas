@@ -7,7 +7,7 @@ const methodOverride = require('method-override');
 const expressLayouts = require('express-ejs-layouts');
 
 const { initModels } = require('./models');
-const { loadUser, requireAuth } = require('./middleware/auth');
+const { loadUser, requireAuth, requireAdmin } = require('./middleware/auth');
 
 const dashboardRoutes = require('./routes/dashboardRoutes');
 const authRoutes = require('./routes/authRoutes');
@@ -16,6 +16,7 @@ const obraRoutes = require('./routes/obraRoutes');
 const aseguradoraRoutes = require('./routes/aseguradoraRoutes');
 const cargasRoutes = require('./routes/cargasRoutes');
 const documentRoutes = require('./routes/documentRoutes');
+const usuarioRoutes = require('./routes/usuarioRoutes');
 const documentController = require('./controllers/documentController');
 
 const app = express();
@@ -59,6 +60,7 @@ app.use('/obras', requireAuth, obraRoutes);
 app.use('/aseguradoras', requireAuth, aseguradoraRoutes);
 app.use('/cargas', requireAuth, cargasRoutes);
 app.use('/documentos', requireAuth, documentRoutes);
+app.use('/usuarios', requireAuth, requireAdmin, usuarioRoutes);
 
 app.use((error, req, res, next) => {
   if (res.headersSent) return next(error);
