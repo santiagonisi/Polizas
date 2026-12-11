@@ -5,12 +5,18 @@ const { estadoPoliza } = require('../utils/estadoPoliza');
 const { eliminarArchivoSubido } = require('../middleware/upload');
 const { ErrorCadena, validarEnlace, validarCadenaEditada } = require('../services/reemplazoService');
 const { erroresFechas } = require('../services/fechasPoliza');
+const { convertirMonto, montoValido } = require('../services/montosPoliza');
 
 class ErrorFechas extends Error {}
+class ErrorMonto extends Error {}
 
 function validarFechas(fechaEmision, fechaVencimiento) {
   const errores = erroresFechas(fechaEmision, fechaVencimiento);
   if (errores.length) throw new ErrorFechas(errores.join(' '));
+}
+
+function validarMonto(monto) {
+  if (!montoValido(monto)) throw new ErrorMonto('El monto debe ser un número mayor o igual a cero.');
 }
 
 async function limpiarArchivoFallido(file) {
@@ -87,6 +93,7 @@ exports.crear = async (req, res) => {
   try {
     const { numero, tipo, obraId, aseguradoraId, tomador, monto, moneda, fechaEmision, fechaVencimiento, observaciones } = req.body;
     validarFechas(fechaEmision, fechaVencimiento);
+    validarMonto(monto);
     const archivoPdf = req.file ? `/uploads/polizas/${req.file.filename}` : null;
     const reemplazaAId = req.body.reemplazaAId || null;
 
@@ -98,7 +105,7 @@ exports.crear = async (req, res) => {
       }
 
       await Poliza.create({
-        numero, tipo, obraId, aseguradoraId, tomador, monto, moneda,
+        numero, tipo, obraId, aseguradoraId, tomador, monto: convertirMonto(monto), moneda,
         fechaEmision, fechaVencimiento, observaciones, archivoPdf,
         reemplazaAId: anterior ? anterior.id : null
       }, { transaction });
@@ -141,7 +148,7 @@ exports.actualizar = async (req, res) => {
   try {
     const { numero, tipo, obraId, aseguradoraId, tomador, monto, moneda, fechaEmision, fechaVencimiento, estado, observaciones } = req.body;
     const datosActualizados = {
-      numero, tipo, obraId, aseguradoraId, tomador, monto, moneda,
+      numero, tipo, obraId, aseguradoraId, tomador, monto: convertirMonto(monto), moneda,
       fechaEmision, fechaVencimiento, estado, observaciones
     };
 
@@ -153,6 +160,7 @@ exports.actualizar = async (req, res) => {
       const poliza = await Poliza.findByPk(req.params.id, { transaction });
       if (!poliza) return false;
       validarFechas(fechaEmision, fechaVencimiento);
+      validarMonto(monto);
       if (poliza.tipo !== tipo || String(poliza.obraId) !== String(obraId)) {
         await validarCadenaEditada(poliza, datosActualizados, transaction);
       }
@@ -171,7 +179,7 @@ exports.actualizar = async (req, res) => {
   } catch (error) {
     console.error(error);
     const limpieza = guardada ? '' : await limpiarArchivoFallido(req.file);
-    const errorValidacion = error instanceof ErrorCadena || error instanceof ErrorFechas;
+    const errorValidacion = error instanceof ErrorCadena || error instanceof ErrorFechas || error instanceof ErrorMonto;
     const mensaje = errorValidacion ? error.message : 'Error al actualizar la póliza.';
     req.session.flash = { type: 'danger', msg: mensaje + limpieza };
     res.redirect(errorValidacion ? `/polizas/${encodeURIComponent(req.params.id)}/editar` : '/polizas');

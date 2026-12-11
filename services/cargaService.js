@@ -4,6 +4,7 @@ const fs = require('fs/promises');
 const os = require('os');
 const path = require('path');
 const { erroresFechas } = require('./fechasPoliza');
+const { montoValido } = require('./montosPoliza');
 
 const tiposPoliza = [
   'Cumplimiento de Contrato',
@@ -61,6 +62,7 @@ function parseFecha(value) {
 function parseMonto(value) {
   if (typeof value === 'number') return Number.isFinite(value) ? value : NaN;
   let text = textoCelda(value).replace(/[^\d,.-]/g, '');
+  if (!text) return NaN;
   if (text.includes(',') && text.includes('.')) {
     text = text.lastIndexOf(',') > text.lastIndexOf('.')
       ? text.replace(/\./g, '').replace(',', '.')
@@ -147,7 +149,7 @@ async function leerExcel(buffer, obras, aseguradoras) {
     if (!raw.tipo) errores.push('El tipo de póliza no es válido.');
     if (!obra) errores.push('La obra no coincide con una obra registrada.');
     if (!aseguradora) errores.push('La aseguradora no coincide con una registrada.');
-    if (!Number.isFinite(raw.monto) || raw.monto <= 0) errores.push('El monto debe ser un número mayor que cero.');
+    if (!montoValido(raw.monto)) errores.push('El monto debe ser un número mayor o igual a cero.');
     if (!['ARS', 'USD'].includes(raw.moneda)) errores.push('La moneda debe ser ARS o USD.');
     errores.push(...erroresFechas(raw.fechaEmision, raw.fechaVencimiento));
 

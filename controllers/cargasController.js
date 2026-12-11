@@ -6,6 +6,7 @@ const { CargaPendiente, Poliza, Obra, Aseguradora, sequelize } = require('../mod
 const cargaService = require('../services/cargaService');
 const { erroresFechas } = require('../services/fechasPoliza');
 const { copiarPdf } = require('../services/archivosService');
+const { convertirMonto, montoValido } = require('../services/montosPoliza');
 
 const pendingDir = path.join(__dirname, '..', 'uploads', 'pendientes');
 
@@ -129,7 +130,7 @@ exports.importarPDF = async (req, res, next) => {
       if (!extracted.datos.aseguradoraId) errors.push('No se identificó la aseguradora; verificá sus etiquetas de extracción.');
       if (!extracted.datos.obraId) errors.push('No se identificó la obra; revisá la selección manualmente.');
       if (!extracted.datos.tipo) errors.push('No se detectó el tipo de póliza.');
-      if (!extracted.datos.monto) errors.push('No se detectó el monto asegurado.');
+      if (!montoValido(extracted.datos.monto)) errors.push('No se detectó un monto asegurado válido.');
       if (!extracted.datos.moneda) errors.push('No se detectó la moneda.');
       if (!extracted.datos.fechaEmision) errors.push('No se detectó la fecha de emisión.');
       if (!extracted.datos.fechaVencimiento) errors.push('No se detectó el vencimiento.');
@@ -195,7 +196,7 @@ exports.actualizar = async (req, res) => {
   if (!carga || ['Confirmada', 'Rechazada'].includes(carga.estado)) return res.redirect('/cargas');
   const data = req.body;
   const numero = String(data.numero || '').trim();
-  const monto = Number(String(data.monto || '').replace(',', '.'));
+  const monto = convertirMonto(data.monto);
   const emission = String(data.fechaEmision ?? '');
   const expiration = String(data.fechaVencimiento ?? '');
   const errors = [];
@@ -203,7 +204,7 @@ exports.actualizar = async (req, res) => {
   if (!cargaService.tiposPoliza.includes(data.tipo)) errors.push('Seleccioná un tipo válido.');
   if (!await Obra.findByPk(data.obraId)) errors.push('Seleccioná una obra registrada.');
   if (!await Aseguradora.findByPk(data.aseguradoraId)) errors.push('Seleccioná una aseguradora registrada.');
-  if (!Number.isFinite(monto) || monto <= 0) errors.push('El monto debe ser mayor que cero.');
+  if (!montoValido(monto)) errors.push('El monto debe ser mayor o igual a cero.');
   if (!['ARS', 'USD'].includes(data.moneda)) errors.push('La moneda debe ser ARS o USD.');
   errors.push(...erroresFechas(emission, expiration));
   if (errors.length) {
@@ -245,7 +246,7 @@ exports.confirmar = async (req, res, next) => {
   const erroresDeFecha = erroresFechas(datos.fechaEmision, datos.fechaVencimiento);
   const required = ['numero', 'tipo', 'obraId', 'aseguradoraId', 'fechaEmision'];
   const invalid = required.some((key) => datos[key] === '' || datos[key] === null || datos[key] === undefined) ||
-    !cargaService.tiposPoliza.includes(datos.tipo) || !Number.isFinite(Number(datos.monto)) || Number(datos.monto) <= 0 ||
+    !cargaService.tiposPoliza.includes(datos.tipo) || !montoValido(datos.monto) ||
     !['ARS', 'USD'].includes(datos.moneda) || erroresDeFecha.length > 0;
   if (invalid || !await Obra.findByPk(datos.obraId) || !await Aseguradora.findByPk(datos.aseguradoraId)) {
     req.session.flash = { type: 'danger', msg: erroresDeFecha.join(' ') || 'Completá y guardá todos los campos obligatorios antes de confirmar.' };
@@ -272,7 +273,7 @@ exports.confirmar = async (req, res, next) => {
       if (existing.some((item) => cargaService.normalizar(item.numero) === cargaService.normalizar(datos.numero))) {
         throw new Error('Ya existe una póliza con este número.');
       }
-      await Poliza.create({ ...datos, archivoPdf: filepath }, { transaction });
+      await Poliza.create({ ...datos, monto: convertirMonto(datos.monto), archivoPdf: filepath }, { transaction });
     });
     guardada = true;
     req.session.flash = { type: 'success', msg: 'Póliza confirmada y creada correctamente.' };

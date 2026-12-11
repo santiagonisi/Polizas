@@ -5,3 +5,5 @@ Cuando se edita la obra o el tipo de una póliza con reemplazos, todas las relac
 El cambio de otros campos no exige modificar las relaciones existentes. La comprobación no corrige automáticamente inconsistencias previas.
 
 La fecha de emisión es obligatoria. Si se indica un vencimiento, debe ser una fecha válida igual o posterior a la emisión. Esta regla se aplica en la carga manual y en la revisión y confirmación de cargas asistidas.
+
+El monto asegurado es obligatorio y puede ser cero, pero no negativo. La misma regla se aplica a la carga manual y a la asistida.
