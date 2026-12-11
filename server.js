@@ -11,6 +11,7 @@ const { loadUser, requireAuth, requireAdmin } = require('./middleware/auth');
 const { protegerCsrf } = require('./middleware/csrf');
 const { configurarSesion, exigirHttps } = require('./config/sesion');
 const { crearAlmacenSesiones, rutaSesiones } = require('./config/almacenSesiones');
+const { crearLimiteAcceso } = require('./services/limiteAcceso');
 
 const dashboardRoutes = require('./routes/dashboardRoutes');
 const authRoutes = require('./routes/authRoutes');
@@ -25,9 +26,10 @@ const documentController = require('./controllers/documentController');
 const app = express();
 const PORT = process.env.PORT || 3000;
 const configuracionSesion = configurarSesion(process.env);
-const almacenSesiones = configuracionSesion.produccion
-  ? crearAlmacenSesiones(rutaSesiones(process.env, __dirname))
-  : null;
+const almacenSesiones = crearAlmacenSesiones(configuracionSesion.produccion
+  ? rutaSesiones(process.env, __dirname)
+  : ':memory:');
+app.locals.limiteAcceso = crearLimiteAcceso(almacenSesiones.database);
 if (configuracionSesion.produccion) {
   app.set('trust proxy', configuracionSesion.proxy);
   app.use(exigirHttps);
@@ -49,7 +51,7 @@ app.use(express.static(path.join(__dirname, 'public')));
 // Sesión
 app.use(session({
   ...configuracionSesion.opciones,
-  ...(almacenSesiones ? { store: almacenSesiones.store } : {})
+  ...(configuracionSesion.produccion ? { store: almacenSesiones.store } : {})
 }));
 
 app.use(protegerCsrf);
@@ -87,7 +89,8 @@ app.use((req, res) => {
 async function start() {
   try {
     await initModels();
-    if (almacenSesiones) await almacenSesiones.iniciar();
+    await almacenSesiones.iniciar();
+    await app.locals.limiteAcceso.iniciar();
     app.listen(PORT, () => {
       console.log(`Servidor corriendo en http://localhost:${PORT}`);
     });

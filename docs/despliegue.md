@@ -6,4 +6,6 @@ El proxy debe presentar un certificado confiable para los equipos usuarios y ree
 
 En producción las sesiones se guardan en una base SQLite separada (`database\sesiones.sqlite` por defecto; se puede cambiar con `SESSION_DB_STORAGE`). Protegé su acceso como el de la base principal. El respaldo de pólizas no incluye sesiones: al recuperar el sistema puede ser necesario iniciar sesión nuevamente. Esta configuración está pensada para una sola instancia; no se ha validado con varias.
 
+Tras cinco intentos fallidos para el mismo correo e IP, el acceso queda bloqueado durante 15 minutos, incluso si se reinicia el servidor. Los registros de intentos se guardan en la base de sesiones de producción y no se incluyen en el respaldo de pólizas. El proxy debe informar la IP real del cliente; de lo contrario, varios equipos pueden compartir el mismo límite. En desarrollo los intentos se conservan solo en memoria.
+
 **Pendiente antes de producción:** falta configurar y comprobar un respaldo externo, aplicar la migración de numeración por aseguradora y validar el despliegue en la red real. `npm audit --omit=dev` también informa vulnerabilidades en dependencias transitivas que deben evaluarse y resolverse.

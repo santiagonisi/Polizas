@@ -9,9 +9,17 @@ exports.mostrarLogin = (req, res) => {
 exports.login = async (req, res, next) => {
   try {
     const { email, password } = req.body;
-    const usuario = await Usuario.findOne({ where: { email, estado: 'Activo' } });
-
-    if (!usuario || !(await bcrypt.compare(password, usuario.password))) {
+    const resultado = await req.app.locals.limiteAcceso.intentar(email, req.ip, async () => {
+      const usuario = await Usuario.findOne({ where: { email, estado: 'Activo' } });
+      if (!usuario || typeof password !== 'string' || !(await bcrypt.compare(password, usuario.password))) return null;
+      return usuario;
+    });
+    if (resultado.bloqueado) {
+      req.session.flash = { type: 'danger', msg: 'Demasiados intentos. Esperá 15 minutos e intentá nuevamente.' };
+      return res.redirect('/auth/login');
+    }
+    const { usuario } = resultado;
+    if (!usuario) {
       req.session.flash = { type: 'danger', msg: 'Credenciales inválidas.' };
       return res.redirect('/auth/login');
     }

@@ -45,6 +45,7 @@ function crearAlmacenSesiones(ruta) {
   const database = new Sequelize({ dialect: 'sqlite', storage: ruta, logging: false });
   const store = new AlmacenSesiones({ db: database });
   return {
+    database,
     store,
     async iniciar() {
       if (ruta !== ':memory:') await fs.mkdir(path.dirname(path.resolve(ruta)), { recursive: true });
