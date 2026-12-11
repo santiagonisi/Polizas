@@ -9,6 +9,7 @@ const expressLayouts = require('express-ejs-layouts');
 const { initModels } = require('./models');
 const { loadUser, requireAuth, requireAdmin } = require('./middleware/auth');
 const { protegerCsrf } = require('./middleware/csrf');
+const { configurarSesion, exigirHttps } = require('./config/sesion');
 
 const dashboardRoutes = require('./routes/dashboardRoutes');
 const authRoutes = require('./routes/authRoutes');
@@ -22,6 +23,12 @@ const documentController = require('./controllers/documentController');
 
 const app = express();
 const PORT = process.env.PORT || 3000;
+const configuracionSesion = configurarSesion(process.env);
+if (configuracionSesion.produccion) {
+  app.set('trust proxy', configuracionSesion.proxy);
+  app.use(exigirHttps);
+  console.warn('Las sesiones siguen en memoria; configurá un almacén persistente antes de usar producción.');
+}
 
 // Vistas
 app.set('view engine', 'ejs');
@@ -39,16 +46,7 @@ app.use(express.static(path.join(__dirname, 'public')));
 // Sesión
 // Nota: se usa el MemoryStore por defecto para esta etapa inicial (desarrollo).
 // Antes de producción, reemplazar por un store persistente (Redis, Postgres, etc).
-app.use(session({
-  secret: process.env.SESSION_SECRET || 'secreto-dev',
-  resave: false,
-  saveUninitialized: false,
-  cookie: {
-    maxAge: 1000 * 60 * 60 * 8, // 8 horas
-    httpOnly: true,
-    sameSite: 'lax'
-  }
-}));
+app.use(session(configuracionSesion.opciones));
 
 app.use(protegerCsrf);
 app.use(loadUser);
