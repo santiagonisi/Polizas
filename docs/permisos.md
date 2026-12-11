@@ -4,4 +4,4 @@ Todos los usuarios autenticados pueden consultar, crear y editar obras, asegurad
 
 Solo los usuarios con rol `admin` pueden eliminar obras, aseguradoras o pólizas. El control se aplica en el servidor y los botones de eliminación solo se muestran a administradores.
 
-La sesión conserva el rol asignado al iniciar sesión. Si se cambia el rol de un usuario, debe cerrar sesión y volver a ingresar para que se aplique el nuevo rol.
+El estado y rol se comprueban en cada solicitud autenticada. Si se desactiva una cuenta o se cambia su clave, sus sesiones abiertas dejan de ser válidas en la siguiente solicitud. Un cambio de rol se aplica en la siguiente solicitud.
