@@ -5,8 +5,19 @@ const { Op } = require('sequelize');
 const { CargaPendiente, Poliza, Obra, Aseguradora, sequelize } = require('../models');
 const cargaService = require('../services/cargaService');
 const { erroresFechas } = require('../services/fechasPoliza');
+const { copiarPdf } = require('../services/archivosService');
 
 const pendingDir = path.join(__dirname, '..', 'uploads', 'pendientes');
+
+class CargaModificada extends Error {}
+
+async function actualizarSiSinCambios(carga, cambios, transaction) {
+  const [actualizadas] = await CargaPendiente.update(cambios, {
+    where: { id: carga.id, estado: carga.estado, datos: carga.datos },
+    transaction
+  });
+  return actualizadas === 1;
+}
 
 async function guardarArchivo(file) {
   await fs.mkdir(pendingDir, { recursive: true });
@@ -201,8 +212,10 @@ exports.actualizar = async (req, res) => {
   }
   const duplicate = await Poliza.findOne({ where: { numero } });
   if (duplicate) {
-    await carga.update({ estado: 'Duplicada', errores: JSON.stringify(['Ya existe una póliza con este número.']) });
-    req.session.flash = { type: 'danger', msg: 'Ya existe una póliza con ese número; no se puede confirmar.' };
+    const actualizada = await actualizarSiSinCambios(carga, { estado: 'Duplicada', errores: JSON.stringify(['Ya existe una póliza con este número.']) });
+    req.session.flash = actualizada
+      ? { type: 'danger', msg: 'Ya existe una póliza con ese número; no se puede confirmar.' }
+      : { type: 'warning', msg: 'La carga cambió. Actualizá la página antes de continuar.' };
     return res.redirect(`/cargas/${carga.id}`);
   }
 
@@ -218,12 +231,14 @@ exports.actualizar = async (req, res) => {
     fechaVencimiento: expiration || null,
     observaciones: String(data.observaciones || '').trim()
   };
-  await carga.update({ datos: JSON.stringify(datos), errores: '[]', estado: 'Datos extraídos' });
-  req.session.flash = { type: 'success', msg: 'Datos guardados para confirmación.' };
+  const actualizada = await actualizarSiSinCambios(carga, { datos: JSON.stringify(datos), errores: '[]', estado: 'Datos extraídos' });
+  req.session.flash = actualizada
+    ? { type: 'success', msg: 'Datos guardados para confirmación.' }
+    : { type: 'warning', msg: 'La carga cambió. Actualizá la página antes de continuar.' };
   res.redirect(`/cargas/${carga.id}`);
 };
 
-exports.confirmar = async (req, res) => {
+exports.confirmar = async (req, res, next) => {
   const carga = await CargaPendiente.findByPk(req.params.id);
   if (!carga || ['Confirmada', 'Rechazada'].includes(carga.estado)) return res.redirect('/cargas');
   const datos = parseJSON(carga.datos, {});
@@ -237,38 +252,64 @@ exports.confirmar = async (req, res) => {
     return res.redirect(`/cargas/${carga.id}`);
   }
   let copiedFile = null;
+  let guardada = false;
   try {
     let filepath = null;
-    if (carga.tipoCarga === 'PDF' && carga.archivo) {
+    if (carga.tipoCarga === 'PDF') {
+      if (!carga.archivo || path.basename(carga.archivo) !== carga.archivo || carga.archivo.includes('\\')) {
+        throw new Error('No se encontró un nombre válido para el PDF de la carga.');
+      }
       const polizaDir = path.join(__dirname, '..', 'uploads', 'polizas');
-      await fs.mkdir(polizaDir, { recursive: true });
-      copiedFile = path.join(polizaDir, carga.archivo);
-      await fs.copyFile(path.join(pendingDir, carga.archivo), copiedFile);
-      filepath = `/uploads/polizas/${carga.archivo}`;
+      const copia = await copiarPdf(path.join(pendingDir, carga.archivo), polizaDir);
+      copiedFile = copia.destino;
+      filepath = `/uploads/polizas/${copia.nombre}`;
     }
     await sequelize.transaction(async (transaction) => {
+      if (!await actualizarSiSinCambios(carga, { estado: 'Confirmada', errores: '[]' }, transaction)) {
+        throw new CargaModificada('La carga cambió. Actualizá la página antes de continuar.');
+      }
       const existing = await Poliza.findAll({ attributes: ['numero'], transaction });
       if (existing.some((item) => cargaService.normalizar(item.numero) === cargaService.normalizar(datos.numero))) {
         throw new Error('Ya existe una póliza con este número.');
       }
       await Poliza.create({ ...datos, archivoPdf: filepath }, { transaction });
-      await carga.update({ estado: 'Confirmada', errores: '[]' }, { transaction });
     });
+    guardada = true;
     req.session.flash = { type: 'success', msg: 'Póliza confirmada y creada correctamente.' };
     res.redirect('/polizas');
   } catch (error) {
-    if (copiedFile) await fs.unlink(copiedFile).catch(() => {});
+    if (guardada) return next(error);
+    let limpieza = '';
+    if (copiedFile) {
+      try {
+        await fs.unlink(copiedFile);
+      } catch (cleanupError) {
+        console.error('No se pudo retirar el PDF de la confirmación fallida:', cleanupError);
+        limpieza = ' No se pudo retirar el archivo temporal; avisá al administrador.';
+      }
+    }
+    if (error instanceof CargaModificada) {
+      req.session.flash = { type: 'warning', msg: error.message + limpieza };
+      return res.redirect(`/cargas/${carga.id}`);
+    }
+    console.error('Error al confirmar la carga:', error);
     const duplicate = error.name === 'SequelizeUniqueConstraintError' || error.message.includes('Ya existe');
-    await carga.update({ estado: duplicate ? 'Duplicada' : 'Requiere revisión', errores: JSON.stringify([error.message]) });
-    req.session.flash = { type: 'danger', msg: error.message || 'No se pudo confirmar la póliza.' };
+    const mensaje = duplicate ? 'Ya existe una póliza con este número.' : 'No se pudo confirmar la póliza. Revisá la carga y el archivo.';
+    const actualizada = await actualizarSiSinCambios(carga, { estado: duplicate ? 'Duplicada' : 'Requiere revisión', errores: JSON.stringify([mensaje]) });
+    req.session.flash = actualizada
+      ? { type: 'danger', msg: mensaje + limpieza }
+      : { type: 'warning', msg: 'La carga cambió. Actualizá la página antes de continuar.' + limpieza };
     res.redirect(`/cargas/${carga.id}`);
   }
 };
 
 exports.rechazar = async (req, res) => {
-  const carga = await CargaPendiente.findByPk(req.params.id);
-  if (carga && carga.estado !== 'Confirmada') await carga.update({ estado: 'Rechazada' });
-  req.session.flash = { type: 'success', msg: 'Carga marcada como rechazada.' };
+  const [actualizadas] = await CargaPendiente.update({ estado: 'Rechazada' }, {
+    where: { id: req.params.id, estado: { [Op.notIn]: ['Confirmada', 'Rechazada'] } }
+  });
+  req.session.flash = actualizadas
+    ? { type: 'success', msg: 'Carga marcada como rechazada.' }
+    : { type: 'warning', msg: 'La carga ya fue confirmada, rechazada o no existe.' };
   res.redirect('/cargas');
 };
 
@@ -289,8 +330,11 @@ exports.descargarErrores = async (req, res, next) => {
 };
 
 exports.descartarLote = async (req, res) => {
-  const cargas = await CargaPendiente.findAll({ where: { tipoCarga: 'Excel', estado: { [Op.in]: ['Requiere revisión', 'Duplicada'] } } });
-  await Promise.all(cargas.map((carga) => carga.update({ estado: 'Rechazada' })));
-  req.session.flash = { type: 'success', msg: 'Las filas con errores se marcaron como rechazadas.' };
+  const [actualizadas] = await CargaPendiente.update({ estado: 'Rechazada' }, {
+    where: { tipoCarga: 'Excel', estado: { [Op.in]: ['Requiere revisión', 'Duplicada'] } }
+  });
+  req.session.flash = actualizadas
+    ? { type: 'success', msg: 'Las filas con errores se marcaron como rechazadas.' }
+    : { type: 'warning', msg: 'No hay filas con errores para rechazar.' };
   res.redirect('/cargas');
 };
